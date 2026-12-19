@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Friday Night Rhythm</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900;1000&display=swap');
+*{box-sizing:border-box}
+body{margin:0;background:#15152c;color:white;font-family:Nunito,Arial,sans-serif;overflow:hidden}
+#game{position:relative;width:100vw;height:100vh;min-height:500px;overflow:hidden;background:linear-gradient(180deg,#28245d 0%,#51449a 58%,#211d42 100%)}
+.skyline{position:absolute;bottom:0;width:100%;height:42%;background:repeating-linear-gradient(90deg,transparent 0 48px,#17152d 49px 95px);opacity:.65}
+.skyline:after{content:"";position:absolute;inset:25% 0 0;background:repeating-linear-gradient(90deg,#17152d 0 55px,transparent 56px 100px)}
+.floor{position:absolute;bottom:0;width:100%;height:15%;background:#24213e;border-top:8px solid #f7d84a;box-shadow:0 -8px 0 #17152d}
+.logo{position:absolute;top:7%;left:50%;transform:translateX(-50%) rotate(-4deg);font-size:clamp(36px,7vw,82px);font-weight:1000;line-height:.85;text-align:center;color:#5de9ff;-webkit-text-stroke:3px #17152d;text-shadow:5px 5px 0 #17152d,8px 8px 0 #ed4d9b;white-space:nowrap}
+.logo small{display:block;color:#fff;font-size:.28em;letter-spacing:5px;-webkit-text-stroke:1px #17152d;text-shadow:3px 3px #17152d;margin-top:12px}
+.menu{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,80vw);z-index:3}
+.menu button{font:1000 clamp(25px,4vw,42px) Nunito,Arial,sans-serif;color:#fff;text-align:center;background:transparent;border:0;text-shadow:3px 3px 0 #17152d,-2px -2px 0 #17152d,2px -2px 0 #17152d,-2px 2px 0 #17152d;cursor:pointer;padding:5px;transition:transform .12s,color .12s}
+.menu button.selected{color:#ffe65a;transform:scale(1.12) rotate(-2deg);text-shadow:4px 4px 0 #17152d,0 0 14px #ffe65a}
+.hint{position:absolute;bottom:3%;width:100%;text-align:center;font-size:14px;color:#d7d4ff;text-shadow:2px 2px #17152d;z-index:4}
+.character{position:absolute;bottom:13%;right:10%;width:150px;height:190px;z-index:2}
+.head{position:absolute;top:0;left:32px;width:90px;height:85px;background:#f3b58f;border:6px solid #17152d;border-radius:42% 42% 35% 35%}
+.hair{position:absolute;top:-12px;left:25px;width:105px;height:40px;background:#263caa;border:6px solid #17152d;border-radius:50% 50% 15% 15%;transform:rotate(-8deg)}
+.eye{position:absolute;top:34px;left:25px;width:10px;height:16px;background:#17152d;border-radius:50%}
+.eye.right{left:58px}
+.body{position:absolute;top:78px;left:15px;width:125px;height:95px;background:#4e9dff;border:6px solid #17152d;border-radius:22px 22px 8px 8px}
+.body:after{content:"";position:absolute;top:15px;left:42px;width:32px;height:30px;background:#fff;border:5px solid #17152d;border-radius:50%}
+.panel{position:absolute;inset:0;background:#17152deF;display:none;z-index:10;align-items:center;justify-content:center;text-align:center;padding:24px}
+.panel.show{display:flex}
+.panelbox{max-width:600px}
+.panel h2{font-size:clamp(32px,6vw,58px);color:#ffe65a;text-shadow:4px 4px #000;margin:0 0 16px}
+.panel p{font-size:18px;line-height:1.5}
+.panel button{font:900 22px Nunito;background:#ffe65a;color:#17152d;border:4px solid #fff;padding:10px 24px;cursor:pointer}
+#playfield{display:none;position:absolute;inset:0;z-index:5;background:linear-gradient(#25234e,#141426)}
+#playfield.show{display:block}
+#lanes{position:absolute;top:12%;left:50%;transform:translateX(-50%);display:flex;gap:8px;height:72%;width:min(440px,90vw)}
+.lane{position:relative;flex:1;background:#ffffff0d;border-left:2px solid #ffffff20;border-right:2px solid #ffffff20}
+.receptor{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);font-size:clamp(34px,7vw,58px);color:#fff;text-shadow:3px 3px #000}
+#playhud{position:absolute;top:3%;width:100%;text-align:center;font-size:20px;text-shadow:2px 2px #000}
+#judgement{position:absolute;top:10%;left:0;width:100%;text-align:center;font-size:clamp(26px,5vw,42px);font-weight:1000;color:#ffe65a;text-shadow:3px 3px #17152d;pointer-events:none}
+.note{position:absolute;left:50%;transform:translateX(-50%);font-size:clamp(34px,7vw,58px);font-weight:1000;text-shadow:3px 3px #000}
+@media(max-height:600px){.logo{top:4%}.menu{top:56%;gap:0}.menu button{padding:1px}.character{transform:scale(.75);transform-origin:bottom right}}
+
+/* CHART EDITOR */
+#chartEditor{display:none;position:absolute;inset:0;z-index:20;background:#171717;color:#f4f4f4;font-family:Arial,sans-serif}
+#chartEditor.show{display:flex;flex-direction:column}
+#chartTop{height:48px;flex:none;background:#080808;border-bottom:2px solid #555;display:flex;align-items:center;gap:8px;padding:6px 12px}
+#chartTop strong{font-size:18px;margin-right:auto;letter-spacing:1px}
+#chartTop button,.chartBtn{background:#bdbdbd;color:#111;border:1px solid #eee;padding:7px 12px;font-weight:bold;cursor:pointer}
+#chartTop button:hover,.chartBtn:hover{background:#fff}
+#chartMain{display:grid;grid-template-columns:minmax(360px,1fr) 330px;gap:12px;min-height:0;flex:1;padding:12px}
+#chartCenter{min-width:0;display:flex;flex-direction:column;background:#222;border:1px solid #555}
+#chartToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px;background:#333;border-bottom:1px solid #666}
+#chartToolbar button{background:#aaa;color:#111;border:1px solid white;padding:6px 10px;font-weight:bold;cursor:pointer}
+#chartToolbar span{font-size:12px;color:#ddd}
+#chartLaneLabels{display:grid;grid-template-columns:42px repeat(8,minmax(44px,1fr));min-width:440px;background:#151515;text-align:center;font-weight:bold;font-size:12px}
+#chartLaneLabels .oppLabel{grid-column:2/span 4;background:#573b70;padding:7px;border-right:3px solid #fff}
+#chartLaneLabels .playerLabel{grid-column:6/span 4;background:#285e73;padding:7px}
+#chartGridWrap{position:relative;overflow:auto;flex:1;background:#777}
+#chartGrid{display:grid;grid-template-columns:42px repeat(8,minmax(44px,1fr));min-width:440px;position:relative}
+.chartRow{display:contents}
+.stepLabel{height:34px;background:#292929;color:#ddd;border-bottom:1px solid #444;text-align:center;font:12px Arial;line-height:34px;position:sticky;left:0;z-index:2}
+.chartCell{height:34px;border-left:1px solid #555;border-bottom:1px solid #555;background:#b8b8b8;cursor:crosshair;position:relative}
+.chartCell.opponent{background:#aaa}
+.chartCell.player{background:#c8c8c8}
+.chartCell.beat{border-bottom:2px solid #555}
+.chartCell.measure{border-bottom:3px solid #222}
+.chartCell:hover{background:#eee}
+.chartNote{position:absolute;inset:3px 5px;border-radius:5px;box-shadow:0 1px 3px #111;pointer-events:none}
+.chartNote.selected{outline:3px solid #fff;outline-offset:1px}
+#chartPlayhead{position:absolute;left:42px;right:0;height:2px;background:#ff3c3c;z-index:5;pointer-events:none;top:0;display:none;box-shadow:0 0 5px red}
+#chartSide{background:#111;border:1px solid #555;min-width:0;display:flex;flex-direction:column}
+#chartTabs{display:flex;flex-wrap:wrap;background:#222;border-bottom:2px solid #666}
+#chartTabs button{flex:1;min-width:62px;background:#222;color:#eee;border:0;padding:9px 4px;font-size:11px;font-weight:bold;cursor:pointer}
+#chartTabs button.active{background:#eee;color:#111}
+#chartProperties{padding:14px;overflow:auto;flex:1;font-size:13px}
+.chartField{display:flex;flex-direction:column;gap:5px;margin:0 0 13px;text-align:left}
+.chartField label{font-weight:bold;color:#ddd}
+.chartField input[type=text],.chartField input[type=number]{width:100%;padding:7px;background:#f6f6f6;color:#111;border:1px solid #999}
+.chartField input[type=file]{width:100%;font-size:11px;color:#ddd}
+.audioRow{background:#292929;border:1px solid #555;padding:9px;margin-bottom:12px}
+.audioRow strong{display:block;margin-bottom:7px;color:#fff}
+.audioRow small{display:block;color:#bbb;margin-top:5px;overflow-wrap:anywhere}
+#chartStatus{padding:7px 12px;background:#080808;color:#ccc;font-size:12px;border-top:1px solid #555}
+#chartEmpty{padding:16px;color:#ddd;line-height:1.5}
+#chartTest{display:none;position:absolute;inset:48px 0 28px;background:linear-gradient(#222244,#101018);z-index:30;padding:14px;flex-direction:column}
+#chartTest.show{display:flex}
+#testTop{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+#testTop button{padding:8px 14px;font-weight:bold;cursor:pointer}
+#testScore{font-weight:bold;color:#ffe65a}
+#testStage{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;flex:1;min-height:0;max-width:900px;width:100%;margin:auto}
+.testLane{position:relative;overflow:hidden;background:#ffffff12;border-left:1px solid #ffffff25;border-right:1px solid #ffffff25}
+.testLane.opponent{background:#a45ac018}
+.testLane.player{background:#39c7ed18}
+.testReceptor{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);font-size:clamp(24px,4vw,48px);font-weight:bold;text-shadow:2px 2px #000}
+.testNote{position:absolute;left:50%;transform:translate(-50%,-50%);font-size:clamp(24px,4vw,48px);font-weight:1000;text-shadow:2px 2px #000;z-index:2}
+#testJudge{text-align:center;height:36px;font-size:25px;font-weight:1000;color:#ffe65a;text-shadow:2px 2px #000}
+#testHelp{text-align:center;color:#ddd;font-size:13px;padding-top:8px}
+@media(max-width:850px){
+ #chartMain{grid-template-columns:minmax(280px,1fr) 260px;padding:6px;gap:6px}
+ #chartTop strong{font-size:14px}
+ #chartTop button{padding:6px;font-size:11px}
+}
+@media(max-width:620px){
+ #chartMain{grid-template-columns:1fr;grid-template-rows:minmax(260px,1fr) 220px;overflow:auto}
+ #chartSide{min-height:210px}
+ #chartTop{flex-wrap:wrap;height:auto}
+}
+
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="skyline"></div><div class="floor"></div>
+  <div class="logo">FRIDAY NIGHT<small>RHYTHM</small></div>
+  <div class="character"><div class="hair"></div><div class="head"><i class="eye"></i><i class="eye right"></i></div><div class="body"></div></div>
+  <nav class="menu" id="menu">
+    <button class="selected" data-action="story">STORY MODE</button>
+    <button data-action="freeplay">FREEPLAY</button>
+    <button data-action="chart">CHART EDITOR</button>
+    <button data-action="options">OPTIONS</button>
+  </nav>
+  <div class="hint" id="hint">↑ ↓ para navegar • ENTER para selecionar</div>
+  <section class="panel" id="panel"><div class="panelbox"><h2 id="panelTitle"></h2><p id="panelText"></p><button id="back">VOLTAR</button></div></section>
+  <section id="playfield">
+    <div id="playhud">SCORE: <span id="score">0</span> &nbsp; MISSES: <span id="misses">0</span></div>
+    <div id="judgement"></div>
+    <div id="lanes"></div>
+    <div class="hint">A S W D ou ← ↓ ↑ → • ESC para voltar</div>
+  </section>
+
+  <section id="chartEditor" aria-label="Chart Editor">
+    <div id="chartTop">
+      <strong>FRIDAY NIGHT RHYTHM — CHART EDITOR</strong>
+      <button id="chartBack">← MENU</button>
+      <button id="chartSave">SAVE CHART</button>
+      <button id="chartLoadButton">LOAD CHART</button>
+      <input id="chartLoadFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="chartMain">
+      <div id="chartCenter">
+        <div id="chartToolbar">
+          <button id="audioPlay">▶ PLAY</button>
+          <button id="audioStop">■ STOP</button>
+          <button id="testChartButton">▶ TEST CHART (ENTER)</button>
+          <button id="jumpTop">↥ TOP</button>
+          <span>CLIQUE NAS CÉLULAS PARA CRIAR/REMOVER NOTAS • DELETE APAGA A SELECIONADA</span>
+        </div>
+        <div id="chartLaneLabels"><span></span><span class="oppLabel">OPPONENT — LEFT</span><span class="playerLabel">PLAYER — RIGHT</span></div>
+        <div id="chartGridWrap">
+          <div id="chartGrid"></div>
+          <div id="chartPlayhead"></div>
+        </div>
+      </div>
+      <aside id="chartSide">
+        <div id="chartTabs">
+          <button data-tab="Charting">CHARTING</button>
+          <button data-tab="Data">DATA</button>
+          <button data-tab="Events">EVENTS</button>
+          <button data-tab="Note">NOTE</button>
+          <button data-tab="Section">SECTION</button>
+          <button data-tab="Songs" class="active">SONGS</button>
+        </div>
+        <div id="chartProperties"></div>
+      </aside>
+    </div>
+    <div id="chartStatus">Pronto. Selecione um áudio em SONGS para começar.</div>
+    <section id="chartTest" aria-label="Test Chart">
+      <div id="testTop"><strong id="testSongTitle">TEST CHART</strong><span id="testScore">SCORE: 0 &nbsp; MISSES: 0</span><button id="testStop">■ STOP TEST (ESC)</button></div>
+      <div id="testJudge">READY?</div>
+      <div id="testStage"></div>
+      <div id="testHelp">PLAYER: A S W D ou ← ↓ ↑ → • O oponente canta automaticamente • ESC para voltar ao editor</div>
+    </section>
+    <input id="instFile" type="file" accept=".ogg,.mp3,audio/ogg,audio/mpeg" hidden>
+    <input id="voicesFile" type="file" accept=".ogg,.mp3,audio/ogg,audio/mpeg" hidden>
+  </section>
+</div>
+<script>
+const buttons=[...document.querySelectorAll('.menu button')];
+let selected=0;
+function update(){buttons.forEach((b,i)=>b.classList.toggle('selected',i===selected))}
+function showPanel(title,text){document.getElementById('panelTitle').textContent=title;document.getElementById('panelText').textContent=text;document.getElementById('panel').classList.add('show')}
+function closePanel(){document.getElementById('panel').classList.remove('show')}
+document.getElementById('back').onclick=closePanel;
+function startGame(){
+ document.getElementById('menu').style.display='none';
+ document.querySelector('.logo').style.display='none';
+ document.querySelector('.character').style.display='none';
+ document.querySelector('.hint').style.display='none';
+ document.getElementById('playfield').classList.add('show');
+ initRhythm();
+}
+buttons.forEach(b=>b.addEventListener('click',()=>{
+ const a=b.dataset.action;
+ if(a==='story')showPanel('STORY MODE','A primeira semana ainda está sendo preparada. Por enquanto, experimente o modo de ritmo!');
+ if(a==='freeplay')startGame();
+ if(a==='chart')openChartEditor();
+ if(a==='options')showPanel('OPTIONS','Controles: setas do teclado ou WASD. Áudio e outras opções serão adicionados em breve.');
+}));
+document.addEventListener('keydown',e=>{
+ if(document.getElementById('panel').classList.contains('show')){if(e.key==='Escape'||e.key==='Enter')closePanel();return}
+ if(document.getElementById('chartEditor').classList.contains('show')){if(e.key==='Escape'){if(testRunning)stopChartTest();else closeChartEditor();return}return}
+ if(document.getElementById('playfield').classList.contains('show')){if(e.key==='Escape')location.reload();return}
+ if(e.key==='ArrowDown'||e.key.toLowerCase()==='s'){selected=(selected+1)%buttons.length;update()}
+ if(e.key==='ArrowUp'||e.key.toLowerCase()==='w'){selected=(selected-1+buttons.length)%buttons.length;update()}
+ if(e.key==='Enter')buttons[selected].click();
+});
+let score=0,misses=0,notes=[],running=false,spawnTimer=0,last=0,judgeTimer=0;
+const dirs=['←','↓','↑','→'];
+function showJudgement(message,color){
+ const el=document.getElementById('judgement');
+ el.textContent=message;el.style.color=color;
+ clearTimeout(judgeTimer);
+ judgeTimer=setTimeout(()=>{if(running)el.textContent='';},550);
+}
+function initRhythm(){
+ const lanes=document.getElementById('lanes');lanes.innerHTML='';
+ dirs.forEach((d,i)=>{let lane=document.createElement('div');lane.className='lane';lane.innerHTML='<div class="receptor">'+d+'</div>';lanes.appendChild(lane)});
+ score=0;misses=0;notes=[];running=true;last=performance.now();
+ document.getElementById('score').textContent='0';
+ document.getElementById('misses').textContent='0';
+ document.getElementById('judgement').textContent='GO!';
+ requestAnimationFrame(loop);
+}
+function spawn(){
+ const lane=Math.floor(Math.random()*4),el=document.createElement('div');
+ el.className='note';el.textContent=dirs[lane];el.style.color=['#55dfff','#62f36c','#d18bff','#ff5d79'][lane];
+ document.querySelectorAll('.lane')[lane].appendChild(el);
+ notes.push({lane,y:-55,el,hit:false});
+}
+function loop(t){
+ if(!running)return;
+ const dt=Math.min((t-last)/1000,.05);last=t;spawnTimer+=dt;
+ if(spawnTimer>.85){spawn();spawnTimer=0}
+ const lanesH=document.getElementById('lanes').clientHeight;
+ const hitLine=lanesH*.90-30;
+ notes.forEach(n=>{
+   n.y+=360*dt;n.el.style.top=n.y+'px';
+   if(n.y>hitLine+65&&!n.hit){
+     misses++;n.hit=true;n.el.remove();
+     document.getElementById('misses').textContent=misses;
+     showJudgement('MISS!','#ff5d79');
+   }
+ });
+ notes=notes.filter(n=>n.el.isConnected&&!n.hit);
+ requestAnimationFrame(loop);
+}
+document.addEventListener('keydown',e=>{
+ if(!running || e.repeat)return;
+ const map={'ArrowLeft':0,'a':0,'ArrowDown':1,'s':1,'ArrowUp':2,'w':2,'ArrowRight':3,'d':3};
+ const lane=map[e.key];if(lane===undefined)return;
+ const hitLine=document.getElementById('lanes').clientHeight*.90-30;
+ let candidates=notes.filter(n=>n.lane===lane&&!n.hit);
+ if(!candidates.length){showJudgement('EMPTY!','#ffffff');return;}
+ candidates.sort((a,b)=>Math.abs(a.y-hitLine)-Math.abs(b.y-hitLine));
+ const n=candidates[0],distance=Math.abs(n.y-hitLine);
+ if(distance<=65){
+   n.hit=true;n.el.remove();
+   const points=distance<=22?350:distance<=43?200:100;
+   score+=points;document.getElementById('score').textContent=score;
+   showJudgement(points===350?'SICK!':points===200?'GOOD!':'BAD',points===350?'#ffe65a':'#70f5a2');
+ } else {showJudgement('TOO EARLY!','#ffffff');}
+});
+
+// ==================== CHART EDITOR ====================
+const chartEditor=document.getElementById('chartEditor');
+const chartGrid=document.getElementById('chartGrid');
+const chartGridWrap=document.getElementById('chartGridWrap');
+const chartProperties=document.getElementById('chartProperties');
+const chartStatus=document.getElementById('chartStatus');
+const chartColors=['#55dfff','#62f36c','#d18bff','#ff5d79','#55dfff','#62f36c','#d18bff','#ff5d79'];
+const chartArrows=['←','↓','↑','→','←','↓','↑','→'];
+let chartNotes=[];
+let selectedChartNote=null;
+let activeChartTab='Songs';
+let songData={name:'Test',bpm:150,speed:1,offset:0,instName:'',voicesName:'',allowVoices:true,player:'bf',opponent:'dad',deathCharacter:'Boy-dead'};
+let instAudio=null,voicesAudio=null,instUrl=null,voicesUrl=null,chartPlaying=false,chartFrame=0;
+let testRunning=false,testFrame=0,testStartTime=0,testScore=0,testMisses=0,testSpawned=new Set(),testActiveNotes=[];
+const STEPS_PER_BEAT=4, ROW_HEIGHT=34, TOTAL_STEPS=192;
+
+function setChartStatus(msg){chartStatus.textContent=msg}
+function openChartEditor(){
+ document.getElementById('menu').style.display='none';
+ document.querySelector('.logo').style.display='none';
+ document.querySelector('.character').style.display='none';
+ document.getElementById('hint').style.display='none';
+ chartEditor.classList.add('show');
+ renderChartGrid();
+ renderChartProperties();
+}
+function closeChartEditor(){
+ stopChartAudio();
+ chartEditor.classList.remove('show');
+ document.getElementById('menu').style.display='flex';
+ document.querySelector('.logo').style.display='block';
+ document.querySelector('.character').style.display='block';
+ document.getElementById('hint').style.display='block';
+}
+document.getElementById('chartBack').onclick=closeChartEditor;
+
+function renderChartGrid(){
+ chartGrid.innerHTML='';
+ for(let step=0;step<TOTAL_STEPS;step++){
+   const label=document.createElement('div');
+   label.className='stepLabel';
+   label.textContent=(step%16===0)?String(step/16+1):(step%4===0?'·':'');
+   chartGrid.appendChild(label);
+   for(let lane=0;lane<8;lane++){
+     const cell=document.createElement('div');
+     cell.className='chartCell '+(lane<4?'opponent':'player')+
+       (step%16===0?' measure':step%4===0?' beat':'');
+     cell.dataset.step=step;cell.dataset.lane=lane;
+     cell.title=(lane<4?'OPPONENT':'PLAYER')+' • '+chartArrows[lane]+' • Step '+step;
+     cell.addEventListener('click',()=>toggleChartNote(step,lane));
+     chartGrid.appendChild(cell);
+   }
+ }
+ paintChartNotes();
+}
+function toggleChartNote(step,lane){
+ const found=chartNotes.find(n=>n.step===step&&n.lane===lane);
+ if(found){chartNotes=chartNotes.filter(n=>n!==found);selectedChartNote=null;setChartStatus('Nota removida.');}
+ else{const note={step,lane,sustain:0};chartNotes.push(note);selectedChartNote=note;setChartStatus('Nota adicionada: '+chartArrows[lane]+' • Step '+step);}
+ paintChartNotes();renderChartProperties();
+}
+function paintChartNotes(){
+ document.querySelectorAll('.chartNote').forEach(el=>el.remove());
+ chartNotes.forEach(note=>{
+   const cell=chartGrid.querySelector('[data-step="'+note.step+'"][data-lane="'+note.lane+'"]');
+   if(!cell)return;
+   const mark=document.createElement('div');
+   mark.className='chartNote'+(note===selectedChartNote?' selected':'');
+   mark.style.background=chartColors[note.lane];
+   cell.appendChild(mark);
+ });
+}
+function selectChartTab(tab){
+ activeChartTab=tab;
+ document.querySelectorAll('#chartTabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ renderChartProperties();
+}
+document.querySelectorAll('#chartTabs button').forEach(b=>b.addEventListener('click',()=>selectChartTab(b.dataset.tab)));
+
+function renderChartProperties(){
+ if(activeChartTab==='Songs'){
+   chartProperties.innerHTML=`
+    <div class="chartField"><label>SONG NAME:</label><input id="songName" type="text" value="${escapeHtml(songData.name)}"></div>
+    <div class="audioRow"><strong>INST (INSTRUMENTAL)</strong><button class="chartBtn" id="pickInst">Choose .ogg / .mp3</button><small id="instLabel">${escapeHtml(songData.instName||'Nenhum instrumental selecionado')}</small></div>
+    <div class="audioRow"><strong>VOICES (VOCALS)</strong><button class="chartBtn" id="pickVoices">Choose .ogg / .mp3</button><small id="voicesLabel">${escapeHtml(songData.voicesName||'Nenhuma voz selecionada')}</small><label style="display:block;margin-top:8px"><input id="allowVoices" type="checkbox" ${songData.allowVoices?'checked':''}> Allow Voices</label></div>
+    <div class="chartField"><label>BPM:</label><input id="songBpm" type="number" min="1" max="500" value="${songData.bpm}"></div>
+    <div class="chartField"><label>SCROLL SPEED:</label><input id="songSpeed" type="number" min="0.1" max="10" step="0.1" value="${songData.speed}"></div>
+    <div class="chartField"><label>AUDIO OFFSET (ms):</label><input id="songOffset" type="number" value="${songData.offset}"></div>
+    <div class="chartField"><label>PLAYER CHARACTER:</label><input id="songPlayer" type="text" value="${escapeHtml(songData.player||'bf')}" placeholder="bf"></div>
+    <div class="chartField"><label>OPPONENT CHARACTER:</label><input id="songOpponent" type="text" value="${escapeHtml(songData.opponent||'dad')}" placeholder="dad"></div>
+    <p style="color:#bbb;line-height:1.5">Inst e Voices são abertos localmente. As notas das quatro primeiras colunas são do oponente (esquerda); as quatro últimas são do jogador (direita).</p>`;
+   document.getElementById('pickInst').onclick=()=>document.getElementById('instFile').click();
+   document.getElementById('pickVoices').onclick=()=>document.getElementById('voicesFile').click();
+   document.getElementById('songName').onchange=e=>songData.name=e.target.value;
+   document.getElementById('songBpm').onchange=e=>songData.bpm=Math.max(1,Number(e.target.value)||150);
+   document.getElementById('songSpeed').onchange=e=>songData.speed=Math.max(.1,Number(e.target.value)||1);
+   document.getElementById('songOffset').onchange=e=>songData.offset=Number(e.target.value)||0;
+   document.getElementById('allowVoices').onchange=e=>songData.allowVoices=e.target.checked;
+   document.getElementById('songPlayer').onchange=e=>songData.player=e.target.value.trim()||'bf';
+   document.getElementById('songOpponent').onchange=e=>songData.opponent=e.target.value.trim()||'dad';
+ }else if(activeChartTab==='Charting'){
+   chartProperties.innerHTML='<h3>CHARTING</h3><p>Grade com 8 colunas: 4 do oponente e 4 do jogador.</p><p>Clique em uma célula para adicionar uma seta. Clique novamente para removê-la.</p><p>Setas: ← ↓ ↑ →</p><p>Use SAVE CHART para exportar seu chart em JSON.</p>';
+ }else if(activeChartTab==='Data'){
+   chartProperties.innerHTML='<h3>DATA</h3><div class="chartField"><label>DEATH CHARACTER:</label><select id="deathCharacter"><option value="Boy-dead">Boy-dead (padrão)</option><option value="dad-dead">dad-dead</option><option value="gf-dead">gf-dead</option><option value="custom">Personalizado...</option></select></div><div class="chartField"><label>CUSTOM DEATH CHARACTER:</label><input id="customDeathCharacter" type="text" placeholder="Nome do personagem" value=""></div><p style="color:#bbb;line-height:1.5">O nome selecionado será salvo nos dados do chart. Padrão: Boy-dead.</p>';
+   const deathSelect=document.getElementById('deathCharacter');
+   const knownDeaths=['Boy-dead','dad-dead','gf-dead'];
+   deathSelect.value=knownDeaths.includes(songData.deathCharacter)?songData.deathCharacter:'custom';
+   document.getElementById('customDeathCharacter').value=deathSelect.value==='custom'?songData.deathCharacter:'';
+   deathSelect.onchange=e=>{if(e.target.value!=='custom')songData.deathCharacter=e.target.value;else songData.deathCharacter=document.getElementById('customDeathCharacter').value.trim()||'Boy-dead';};
+   document.getElementById('customDeathCharacter').onchange=e=>{if(deathSelect.value==='custom')songData.deathCharacter=e.target.value.trim()||'Boy-dead';};
+ }else if(activeChartTab==='Note'){
+   if(!selectedChartNote){chartProperties.innerHTML='<h3>NOTE</h3><p>Selecione uma seta na grade para editar sua duração.</p>';}
+   else{chartProperties.innerHTML='<h3>NOTE</h3><p>Lane: '+chartArrows[selectedChartNote.lane]+' ('+(selectedChartNote.lane<4?'Opponent':'Player')+')</p><p>Step: '+selectedChartNote.step+'</p><div class="chartField"><label>SUSTAIN (steps):</label><input id="noteSustain" type="number" min="0" max="64" value="'+(selectedChartNote.sustain||0)+'"></div><button class="chartBtn" id="deleteNote">DELETE NOTE</button>';
+     document.getElementById('noteSustain').onchange=e=>{selectedChartNote.sustain=Math.max(0,Number(e.target.value)||0);};
+     document.getElementById('deleteNote').onclick=()=>{chartNotes=chartNotes.filter(n=>n!==selectedChartNote);selectedChartNote=null;paintChartNotes();renderChartProperties();};
+   }
+ }else if(activeChartTab==='Section'){
+   chartProperties.innerHTML='<h3>SECTION</h3><p>Each measure contains 16 steps (4 beats).</p><p>Measures in this chart: '+Math.ceil(TOTAL_STEPS/16)+'</p><p>Notes created: '+chartNotes.length+'</p>';
+ }else{
+   chartProperties.innerHTML='<h3>'+activeChartTab.toUpperCase()+'</h3><p>Esta aba será expandida nas próximas atualizações.</p>';
+ }
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+document.getElementById('instFile').addEventListener('change',e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(instUrl)URL.revokeObjectURL(instUrl);
+ instUrl=URL.createObjectURL(file);instAudio=new Audio(instUrl);instAudio.preload='auto';
+ songData.instName=file.name;
+ setChartStatus('INST carregado: '+file.name);
+ if(activeChartTab==='Songs')renderChartProperties();
+});
+document.getElementById('voicesFile').addEventListener('change',e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(voicesUrl)URL.revokeObjectURL(voicesUrl);
+ voicesUrl=URL.createObjectURL(file);voicesAudio=new Audio(voicesUrl);voicesAudio.preload='auto';
+ songData.voicesName=file.name;
+ setChartStatus('VOICES carregado: '+file.name);
+ if(activeChartTab==='Songs')renderChartProperties();
+});
+function stopChartAudio(){
+ chartPlaying=false;cancelAnimationFrame(chartFrame);
+ if(instAudio){instAudio.pause();instAudio.currentTime=0;}
+ if(voicesAudio){voicesAudio.pause();voicesAudio.currentTime=0;}
+ document.getElementById('audioPlay').textContent='▶ PLAY';
+ document.getElementById('chartPlayhead').style.display='none';
+}
+function updatePlayhead(){
+ if(!instAudio||!chartPlaying)return;
+ const seconds=instAudio.currentTime + (songData.offset||0)/1000;
+ const step=seconds*songData.bpm/60*STEPS_PER_BEAT;
+ const y=step*ROW_HEIGHT;
+ const line=document.getElementById('chartPlayhead');
+ line.style.display='block';line.style.top=y+'px';
+ if(y>chartGridWrap.scrollTop+chartGridWrap.clientHeight-80)chartGridWrap.scrollTop=y-100;
+ chartFrame=requestAnimationFrame(updatePlayhead);
+}
+document.getElementById('audioPlay').onclick=async()=>{
+ if(!instAudio){setChartStatus('Escolha primeiro um arquivo INST na aba SONGS.');selectChartTab('Songs');return;}
+ if(chartPlaying){instAudio.pause();if(voicesAudio)voicesAudio.pause();chartPlaying=false;cancelAnimationFrame(chartFrame);document.getElementById('audioPlay').textContent='▶ PLAY';return;}
+ try{
+   instAudio.currentTime=0;
+   if(voicesAudio&&songData.allowVoices){voicesAudio.currentTime=0;await voicesAudio.play();}
+   await instAudio.play();chartPlaying=true;document.getElementById('audioPlay').textContent='Ⅱ PAUSE';updatePlayhead();
+   instAudio.onended=()=>{chartPlaying=false;if(voicesAudio)voicesAudio.pause();document.getElementById('audioPlay').textContent='▶ PLAY';};
+ }catch(err){setChartStatus('Não foi possível tocar o áudio: '+err.message);}
+};
+document.getElementById('audioStop').onclick=stopChartAudio;
+document.getElementById('jumpTop').onclick=()=>{chartGridWrap.scrollTop=0;};
+document.getElementById('chartSave').onclick=()=>{
+ songData.name=document.getElementById('songName')?.value||songData.name;
+ songData.deathCharacter=songData.deathCharacter||'Boy-dead';
+ const data={format:'FridayNightRhythmChart',version:1,song:songData,notes:chartNotes};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=(songData.name||'song').replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(url);
+ setChartStatus('Chart exportado em JSON. Os áudios precisam ser selecionados novamente quando abrir o projeto.');
+};
+
+// CHART TEST: notas seguem o tempo real do instrumental; somente PLAYER exige teclas.
+const chartTest=document.getElementById('chartTest');
+const testStage=document.getElementById('testStage');
+const testJudge=document.getElementById('testJudge');
+const testApproach=1.65;
+const testKeyMap={'ArrowLeft':0,'a':0,'A':0,'ArrowDown':1,'s':1,'S':1,'ArrowUp':2,'w':2,'W':2,'ArrowRight':3,'d':3,'D':3};
+function startChartTest(){
+ if(!instAudio){setChartStatus('Carregue o INST em SONGS antes de testar.');selectChartTab('Songs');return;}
+ if(!chartNotes.length){setChartStatus('Adicione algumas setas ao chart antes de testar.');return;}
+ stopChartAudio();
+ testRunning=true;testScore=0;testMisses=0;testSpawned.clear();testActiveNotes=[];
+ testStage.innerHTML='';
+ for(let lane=0;lane<8;lane++){
+   const el=document.createElement('div');el.className='testLane '+(lane<4?'opponent':'player');
+   const receptor=document.createElement('div');receptor.className='testReceptor';receptor.textContent=chartArrows[lane];
+   receptor.style.color=chartColors[lane];el.appendChild(receptor);testStage.appendChild(el);
+ }
+ document.getElementById('testSongTitle').textContent=(songData.name||'TEST CHART')+' — '+(songData.bpm||150)+' BPM';
+ updateTestHud();testJudge.textContent='3...';chartTest.classList.add('show');
+ instAudio.currentTime=0;
+ if(voicesAudio){voicesAudio.pause();voicesAudio.currentTime=0;}
+ const begin=async()=>{
+   try{
+     const starts=[instAudio.play()];
+     if(voicesAudio&&songData.allowVoices)starts.push(voicesAudio.play());
+     await Promise.all(starts);testStartTime=performance.now();testJudge.textContent='GO!';testFrame=requestAnimationFrame(chartTestLoop);
+   }catch(err){stopChartTest();setChartStatus('Erro ao iniciar o teste: '+err.message);}
+ };
+ begin();
+}
+function updateTestHud(){document.getElementById('testScore').textContent='SCORE: '+testScore+'   MISSES: '+testMisses;}
+function stopChartTest(){
+ testRunning=false;cancelAnimationFrame(testFrame);instAudio?.pause();voicesAudio?.pause();
+ chartTest.classList.remove('show');testStage.innerHTML='';
+ if(instAudio)instAudio.currentTime=0;if(voicesAudio)voicesAudio.currentTime=0;
+}
+function chartTestLoop(){
+ if(!testRunning||!instAudio)return;
+ const songTime=instAudio.currentTime+(songData.offset||0)/1000;
+ const stageH=testStage.clientHeight,hitY=stageH*.78;
+ const now=performance.now();
+ chartNotes.forEach((note,index)=>{
+   if(testSpawned.has(index))return;
+   const noteTime=note.step*(60/songData.bpm/4);
+   if(songTime>=noteTime-testApproach){
+     testSpawned.add(index);
+     const el=document.createElement('div');el.className='testNote';el.textContent=chartArrows[note.lane];el.style.color=chartColors[note.lane];
+     testStage.children[note.lane].appendChild(el);
+     testActiveNotes.push({note,index,noteTime,el,done:false});
+   }
+ });
+ testActiveNotes.forEach(item=>{
+   if(item.done)return;
+   const delta=songTime-item.noteTime;
+   const y=hitY+((delta/testApproach)*hitY);
+   item.el.style.top=Math.max(-30,Math.min(stageH+40,y))+'px';
+   if(item.note.lane<4&&delta>=0){item.done=true;item.el.remove();testJudge.textContent='OPPONENT: '+chartArrows[item.note.lane];}
+   else if(item.note.lane>=4&&delta>0.19){item.done=true;item.el.remove();testMisses++;updateTestHud();testJudge.textContent='MISS!';testJudge.style.color='#ff5d79';}
+ });
+ testActiveNotes=testActiveNotes.filter(n=>!n.done);
+ if(instAudio.ended){testRunning=false;testJudge.textContent='SONG FINISHED!';testJudge.style.color='#ffe65a';if(voicesAudio)voicesAudio.pause();return;}
+ testFrame=requestAnimationFrame(chartTestLoop);
+}
+function hitChartTestLane(direction){
+ if(!testRunning)return;
+ const songTime=instAudio.currentTime+(songData.offset||0)/1000;
+ const candidates=testActiveNotes.filter(n=>!n.done&&n.note.lane===direction+4);
+ if(!candidates.length){testJudge.textContent='EMPTY!';testJudge.style.color='#fff';return;}
+ candidates.sort((a,b)=>Math.abs(a.noteTime-songTime)-Math.abs(b.noteTime-songTime));
+ const hit=candidates[0],delta=Math.abs(hit.noteTime-songTime);
+ if(delta<=0.19){
+   hit.done=true;hit.el.remove();const points=delta<=0.055?350:delta<=0.11?200:100;
+   testScore+=points;updateTestHud();testJudge.textContent=points===350?'SICK!':points===200?'GOOD!':'BAD';testJudge.style.color=points===350?'#ffe65a':'#75f5a0';
+ }else if(songTime<hit.noteTime){testJudge.textContent='TOO EARLY!';testJudge.style.color='#fff';}
+ else{hit.done=true;hit.el.remove();testMisses++;updateTestHud();testJudge.textContent='MISS!';testJudge.style.color='#ff5d79';}
+}
+document.getElementById('testChartButton').onclick=startChartTest;
+document.getElementById('testStop').onclick=stopChartTest;
+
+document.getElementById('chartLoadButton').onclick=()=>document.getElementById('chartLoadFile').click();
+document.getElementById('chartLoadFile').addEventListener('change',async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+   const data=JSON.parse(await file.text());
+   if(data.format!=='FridayNightRhythmChart'||!Array.isArray(data.notes))throw new Error('Formato de chart inválido');
+   songData={...songData,...data.song};songData.deathCharacter=songData.deathCharacter||'Boy-dead';songData.player=songData.player||'bf';songData.opponent=songData.opponent||'dad';chartNotes=data.notes;selectedChartNote=null;
+   renderChartGrid();renderChartProperties();setChartStatus('Chart carregado: '+file.name+'. Selecione novamente INST e VOICES.');selectChartTab('Songs');
+ }catch(err){setChartStatus('Erro ao carregar chart: '+err.message);}
+ e.target.value='';
+});
+document.addEventListener('keydown',e=>{
+ if(!chartEditor.classList.contains('show'))return;
+ if(testRunning){
+   if(e.key==='Escape'){stopChartTest();return;}
+   const dir=testKeyMap[e.key];if(dir!==undefined){e.preventDefault();hitChartTestLane(dir);}return;
+ }
+ const typingInField=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
+ if(!typingInField){
+   const key=e.key.toLowerCase();
+   if(key==='w'||e.key==='ArrowUp'){
+     e.preventDefault();
+     chartGridWrap.scrollTop=Math.max(0,chartGridWrap.scrollTop-ROW_HEIGHT);
+     return;
+   }
+   if(key==='s'||e.key==='ArrowDown'){
+     e.preventDefault();
+     chartGridWrap.scrollTop=Math.min(chartGridWrap.scrollHeight,chartGridWrap.scrollTop+ROW_HEIGHT);
+     return;
+   }
+ }
+ if(e.key==='Enter'&&!typingInField){
+   e.preventDefault();startChartTest();return;
+ }
+ if((e.key==='Delete'||e.key==='Backspace')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){
+   if(selectedChartNote){chartNotes=chartNotes.filter(n=>n!==selectedChartNote);selectedChartNote=null;paintChartNotes();renderChartProperties();}
+ }
+});
+
+</script>
+</body>
+</html>
